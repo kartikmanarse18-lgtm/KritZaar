@@ -644,13 +644,13 @@
 
   <div class="krz-bar">
     <div class="krz-main">
-      <div class="krz-lockup"><img class="krz-logo" src="brand/logo-emblem-white.svg" alt="" width="200" height="211"><h1 class="krz-wordmark">KRITZ<span class="ac">A</span>AR</h1></div>
+      <div class="krz-lockup"><img class="krz-logo" src="/brand/logo-emblem-white.svg" alt="" width="200" height="211"><h1 class="krz-wordmark">KRITZ<span class="ac">A</span>AR</h1></div>
       <p class="krz-tagline">Mystery stories, free browser games, AI explainers and cool finds, all in one dark-mode hub. No sign-up needed.</p>
     </div>
     <div class="krz-meta">
       <p>Dark-mode content hub</p>
       <a href="#">↑ Begin the climb</a>
-      <a href="about.html" id="aboutLink">About</a>
+      <a href="/about.html" id="aboutLink">About</a>
     </div>
   </div>
 
@@ -693,12 +693,12 @@
   </div>
 
   <nav class="kz-foot" aria-label="More about KritZaar">
-    <a href="about.html">About</a>
-    <a href="stories.html">Stories</a>
-    <a href="games.html">Games</a>
-    <a href="cool-stuff.html">Cool Stuff</a>
-    <a href="ai.html">AI</a>
-    <a href="interesting.html">Interesting</a>
+    <a href="/about.html">About</a>
+    <a href="/stories.html">Stories</a>
+    <a href="/games.html">Games</a>
+    <a href="/cool-stuff.html">Cool Stuff</a>
+    <a href="/ai.html">AI</a>
+    <a href="/interesting.html">Interesting</a>
   </nav>
 
   <!-- Click preview sheet -->
@@ -842,7 +842,7 @@
 
     /* ════════════════════════════════════════════
        ROUTING — every navigable view (tab / sub-section / sub-sub-section /
-       article / game) is reflected in location.hash, using history.pushState
+       article / game) is reflected in the URL path, using history.pushState
        for "major" moves (tab, article, game — things worth a Back press)
        and history.replaceState for "minor" refinements (sub / sub-sub tab —
        so tapping around inside a section doesn't flood the Back stack).
@@ -857,8 +857,29 @@
     ════════════════════════════════════════════ */
     let resolvingHash = false;
 
+    // Current route from the path, in '#/...' form so the matchers below stay unchanged.
+    function currentRoute() {
+      const p = location.pathname.replace(/\/+$/, '');
+      return /^\/(article|section|game|about|saved)(\/|$)/.test(p) ? '#' + p : '';
+    }
+    function homeUrl() { return '/' + location.search; }
+    // Old '#/...' share links, and deep links bounced through 404.html (?p=), become clean paths.
+    function normalizeUrl() {
+      const q = new URLSearchParams(location.search), p = q.get('p');
+      if (p && /^\/(article|section|game|about|saved)(\/|$)/.test(p)) {
+        q.delete('p');
+        const rest = q.toString();
+        history.replaceState(history.state, '', p + (rest ? '?' + rest : ''));
+      } else if (location.hash.startsWith('#/')) {
+        history.replaceState(history.state, '', location.hash.slice(1) + location.search);
+      }
+    }
+    normalizeUrl();
+    // Set while a deep link is still loading, so the default tab can't overwrite its URL.
+    let bootingDeepLink = currentRoute() !== '';
+
     function sectionHash(sectionId, sub, subsub) {
-      let h = '#/section/' + encodeURIComponent(sectionId);
+      let h = '/section/' + encodeURIComponent(sectionId);
       if (sub) {
         h += '/' + encodeURIComponent(sub);
         if (subsub) h += '/' + encodeURIComponent(subsub);
@@ -867,7 +888,7 @@
     }
 
     function gameHash(sectionId, slug) {
-      return '#/game/' + encodeURIComponent(sectionId) + '/' + encodeURIComponent(slug);
+      return '/game/' + encodeURIComponent(sectionId) + '/' + encodeURIComponent(slug);
     }
 
     // Derives the active sub / sub-sub id (or null) for a section from the
@@ -885,10 +906,11 @@
     // state) is now showing. push=true adds a Back-able entry (tab-level
     // change); push=false just corrects the URL in place (sub-tab refinement).
     function syncSectionRoute(sectionId, push) {
-      if (resolvingHash || !sectionId) return;
+      if (resolvingHash || bootingDeepLink || !sectionId) return;
+      if (document.querySelector('#articlePage.show, #gameModal.show')) return; // keep the open item's URL
       const { sub, subsub } = currentRouteInfo(sectionId);
       const hash = sectionHash(sectionId, sub, subsub);
-      if (location.hash === hash) return;
+      if (location.pathname === hash) return;
       const state = { kritzaarSection: true, sectionId, sub, subsub };
       if (push) history.pushState(state, '', hash);
       else history.replaceState(state, '', hash);
@@ -899,8 +921,8 @@
     // wasn't opened via history.pushState).
     function clearStaleHash() {
       if (resolvingHash) return;
-      if (/^#\/(article|section|game)\//.test(location.hash)) {
-        history.replaceState(null, '', location.pathname + location.search);
+      if (/^#\/(article|section|game)\//.test(currentRoute())) {
+        history.replaceState(null, '', homeUrl());
       }
     }
 
@@ -1402,7 +1424,7 @@
       currentTab = '__saved__';
       renderSavedPanel();
       if (!resolvingHash && opts.push !== false) {
-        history.pushState({ kritzaarSaved: true }, '', '#/saved');
+        history.pushState({ kritzaarSaved: true }, '', '/saved');
       }
       document.getElementById('hub').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -2241,7 +2263,7 @@
 
     function goToSearchResult(item) {
       closeSearch();
-      if (item.kind === 'about') { location.href = 'about.html'; return; }
+      if (item.kind === 'about') { location.href = '/about.html'; return; }
       if (item.kind === 'section') { kzOpenSection(item.sectionId); return; }
       openCardRef(item.sectionId, item.sub, item.subsub, item.idx, item.card.type === 'game' ? 'game' : 'article');
     }
@@ -2368,7 +2390,7 @@
 
       if (opts.pushHistory !== false) {
         history.pushState({ kritzaarArticle: true, sectionId, sub, subsub, idx }, '',
-          '#/article/' + encodeURIComponent(sectionId) + '/' + encodeURIComponent(slug));
+          '/article/' + encodeURIComponent(sectionId) + '/' + encodeURIComponent(slug));
       }
     }
 
@@ -2431,7 +2453,7 @@
         history.back();
       } else {
         hideArticleUI();
-        if (location.hash.startsWith('#/article/')) history.replaceState(null, '', location.pathname + location.search);
+        if (currentRoute().startsWith('#/article/')) history.replaceState(null, '', homeUrl());
       }
     }
 
@@ -2449,7 +2471,7 @@
     }
     function goHome() {
       hideNotFound();
-      history.replaceState(null, '', location.pathname + location.search);
+      history.replaceState(null, '', homeUrl());
       applyRouteFromHash();
     }
 
@@ -2461,7 +2483,7 @@
     // stops these from turning around and pushing a redundant new entry.
     async function applyRouteFromHash() {
       hideNotFound();
-      const h = location.hash;
+      const h = currentRoute();
       if (h === '#/about') { if (typeof showAboutUI === 'function') showAboutUI(); return; }
       if (typeof hideAboutUI === 'function') hideAboutUI();
       if (h.startsWith('#/article/')) { await resolveArticleFromHash(); return; }
@@ -2478,7 +2500,7 @@
 
     window.addEventListener('popstate', applyRouteFromHash);
     // Covers pasting/typing a share link into the address bar while the app is already running
-    window.addEventListener('hashchange', applyRouteFromHash);
+    window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/')) { normalizeUrl(); applyRouteFromHash(); } });
 
     function showToast(msg) {
       const t = document.getElementById('krzToast');
@@ -2505,7 +2527,7 @@
 
     async function shareCurrentArticle() {
       if (!currentArticle) return;
-      const url = location.origin + location.pathname + '#/article/' +
+      const url = location.origin + '/article/' +
         encodeURIComponent(currentArticle.sectionId) + '/' + encodeURIComponent(currentArticle.slug);
       await shareUrl(currentArticle.title, url);
     }
@@ -2517,7 +2539,7 @@
       if (!c) return null;
       const slug = articleSlug(c, idx);
       const route = kind === 'game' ? 'game' : 'article';
-      const url = location.origin + location.pathname + '#/' + route + '/' +
+      const url = location.origin + '/' + route + '/' +
         encodeURIComponent(sectionId) + '/' + encodeURIComponent(slug);
       return { title: c.title, url };
     }
@@ -2536,7 +2558,7 @@
           if (ssObj) label += ' — ' + ssObj.label;
         }
       }
-      const url = location.origin + location.pathname + sectionHash(sectionId, sub, subsub);
+      const url = location.origin + sectionHash(sectionId, sub, subsub);
       return { label, url };
     }
 
@@ -2574,7 +2596,7 @@
 
     // On load / on manual hash edit: open the shared article directly
     async function resolveArticleFromHash() {
-      const m = location.hash.match(/^#\/article\/([^/]+)\/([^/]+)$/);
+      const m = currentRoute().match(/^#\/article\/([^/]+)\/([^/]+)$/);
       if (!m) return;
       resolvingHash = true;
       try {
@@ -2585,7 +2607,7 @@
         if (currentTab !== sectionId) { try { switchTab(sectionId); } catch (_) {} }
         const hit = findCardBySlug(sectionId, slug);
         if (!hit) { showNotFound('This article may have been moved or removed.'); return; }
-        history.replaceState({ kritzaarArticle: true, sectionId, sub: hit.sub, subsub: hit.subsub, idx: hit.idx }, '', location.hash);
+        history.replaceState({ kritzaarArticle: true, sectionId, sub: hit.sub, subsub: hit.subsub, idx: hit.idx }, '', location.pathname);
         openArticle(sectionId, hit.sub, hit.subsub, hit.idx, { pushHistory: false });
       } finally {
         resolvingHash = false;
@@ -2660,7 +2682,7 @@
     }
 
     async function resolveSectionFromHash() {
-      const m = location.hash.match(/^#\/section\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?$/);
+      const m = currentRoute().match(/^#\/section\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?$/);
       if (!m) return;
       const sectionId = decodeURIComponent(m[1]);
       const sub = m[2] ? decodeURIComponent(m[2]) : null;
@@ -2669,7 +2691,7 @@
     }
 
     async function resolveGameFromHash() {
-      const m = location.hash.match(/^#\/game\/([^/]+)\/([^/]+)$/);
+      const m = currentRoute().match(/^#\/game\/([^/]+)\/([^/]+)$/);
       if (!m) return;
       resolvingHash = true;
       try {
@@ -2682,7 +2704,7 @@
         const arr = resolveCardsArray(sectionId, hit.sub, hit.subsub);
         const c = arr[hit.idx];
         if (currentTab !== sectionId) { try { switchTab(sectionId); } catch (_) {} }
-        history.replaceState({ kritzaarGame: true, sectionId, slug }, '', location.hash);
+        history.replaceState({ kritzaarGame: true, sectionId, slug }, '', location.pathname);
         openGame(c.url, c.title, null);
       } finally {
         resolvingHash = false;
@@ -2789,11 +2811,12 @@
             gsap.from(initCards, {y:20,opacity:0,duration:.4,ease:'power2.out',stagger:.05,delay:.1});
           }
         } catch(_) {}
-        if (location.hash.startsWith('#/article/')) resolveArticleFromHash();
-        else if (location.hash.startsWith('#/section/')) resolveSectionFromHash();
-        else if (location.hash.startsWith('#/game/')) resolveGameFromHash();
-        else if (location.hash === '#/saved') resolveSavedFromHash();
-        else if (location.hash === '#/about') { try { showAboutUI(); } catch(_) {} }
+        bootingDeepLink = false;
+        if (currentRoute().startsWith('#/article/')) resolveArticleFromHash();
+        else if (currentRoute().startsWith('#/section/')) resolveSectionFromHash();
+        else if (currentRoute().startsWith('#/game/')) resolveGameFromHash();
+        else if (currentRoute() === '#/saved') resolveSavedFromHash();
+        else if (currentRoute() === '#/about') { try { showAboutUI(); } catch(_) {} }
       }, paintedFromCache ? 60 : 800);
     })();
   </script>
@@ -3056,7 +3079,7 @@
   // pages.json (published by the admin) lists which sections have their own page; falls back to the list above if missing
   (function () {
     try {
-      fetch('pages.json?v=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      fetch('/pages.json?v=' + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
         if (!j || !j.pages) return;
         var map = {}, nav = document.querySelector('.kz-foot');
         Object.keys(j.pages).forEach(function (id) { map[id] = j.pages[id].file; });
@@ -3064,8 +3087,8 @@
         if (nav) {
           nav.innerHTML = '';
           var add = function (href, label) { var a = document.createElement('a'); a.href = href; a.textContent = label; nav.appendChild(a); };
-          add(j.about || 'about.html', 'About');
-          Object.keys(j.pages).forEach(function (id) { add(j.pages[id].file, j.pages[id].label); });
+          add('/' + (j.about || 'about.html'), 'About');
+          Object.keys(j.pages).forEach(function (id) { add('/' + j.pages[id].file, j.pages[id].label); });
         }
         if (window.kzRefreshInfo) window.kzRefreshInfo();
       }).catch(function () {});
@@ -3079,8 +3102,8 @@
         var d = e.data; if (!d || typeof d !== 'object' || !d.kz) return;
         if (d.kz === 'theme' && d.theme) { try { applyTheme(kzSanitizeTheme(d.theme)); } catch (_) {} }
         else if (d.kz === 'nav' && typeof d.hash === 'string' && /^(#\/[A-Za-z0-9\-_%\/]*)?$/.test(d.hash)) {
-          if (!d.hash) { history.replaceState(null, '', location.pathname + location.search); window.dispatchEvent(new HashChangeEvent('hashchange')); }
-          else location.hash = d.hash;
+          if (!d.hash) { history.replaceState(null, '', homeUrl()); applyRouteFromHash(); }
+          else { history.pushState(null, '', d.hash.slice(1) + location.search); applyRouteFromHash(); }
         }
       });
       var ready = function () { try { parent.postMessage({ kz:'ready' }, '*'); } catch (_) {} };
@@ -3148,7 +3171,7 @@
       if (id) d = kzInfo(id).desc;
       else if (txt === 'Saved') d = 'Articles and games you saved with the Save button. They are kept only in this browser on this device.';
       pi.textContent = d;
-      if (id && d && KZ_PAGES[id]) { var ml = document.createElement("a"); ml.href = KZ_PAGES[id]; ml.textContent = "Learn more"; pi.appendChild(document.createTextNode(" ")); pi.appendChild(ml); }
+      if (id && d && KZ_PAGES[id]) { var ml = document.createElement("a"); ml.href = '/' + KZ_PAGES[id]; ml.textContent = "Learn more"; pi.appendChild(document.createTextNode(" ")); pi.appendChild(ml); }
       pi.classList.toggle('gold', !!(id && FEEDS[id] && FEEDS[id].isGold));
     }
     new MutationObserver(update).observe(pn, { childList: true, characterData: true, subtree: true });
@@ -3157,7 +3180,7 @@
   })();
 
   /* --- About page --- */
-  var kzAboutFromLoad = (location.hash === '#/about');
+  var kzAboutFromLoad = (currentRoute() === '#/about');
   function showAboutUI() {
     var page = document.getElementById('aboutPage'); if (!page) return;
     var grid = document.getElementById('aboutSections');
@@ -3196,7 +3219,7 @@
     }
   }
   function closeAbout(after) {
-    if (location.hash === '#/about') {
+    if (currentRoute() === '#/about') {
       if (!kzAboutFromLoad) {
         // opened inside the app: step back in history, then run the follow-up
         var done = function () { window.removeEventListener('popstate', done); if (after) setTimeout(after, 30); };
@@ -3206,7 +3229,7 @@
         return;
       }
       kzAboutFromLoad = false;
-      history.replaceState(null, '', location.pathname + location.search);
+      history.replaceState(null, '', homeUrl());
     }
     hideAboutUI();
     if (after) after();

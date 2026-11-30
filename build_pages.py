@@ -92,7 +92,7 @@ def items_for(sec):
         tm = str(c.get('time') or '').strip()
         meta = ' · '.join(x for x in [tag if len(tag) > 2 else '', tm if len(tm) > 2 and tm != '..' else ''] if x)
         out.append(dict(title=clean_title(c.get('title')), kind=kind, meta=meta,
-                        href=f"index.html#/{kind}/{sec['id']}/{slug}"))
+                        href=f"/{kind}/{sec['id']}/{slug}"))
     return out
 
 E = html.escape
@@ -244,7 +244,7 @@ def main():
 <p class="lead">{E(s['lead'])}</p>
 <h2>In this section</h2>
 <ul class="items">{cards}</ul>
-<p><a class="btn" href="index.html#/section/{s['id']}">Open {E(s['label'])} on KritZaar</a></p>
+<p><a class="btn" href="/section/{s['id']}">Open {E(s['label'])} on KritZaar</a></p>
 <h2>About {E(s['label'])}</h2>
 {''.join('<p>%s</p>' % E(p) for p in s['about'])}
 <h2>More on KritZaar</h2>
