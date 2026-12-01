@@ -694,11 +694,11 @@
 
   <nav class="kz-foot" aria-label="More about KritZaar">
     <a href="/about.html">About</a>
-    <a href="/stories.html">Stories</a>
-    <a href="/games.html">Games</a>
-    <a href="/cool-stuff.html">Cool Stuff</a>
-    <a href="/ai.html">AI</a>
-    <a href="/interesting.html">Interesting</a>
+    <a href="/stories">Stories</a>
+    <a href="/games">Games</a>
+    <a href="/apps">Cool Stuff</a>
+    <a href="/ai">AI</a>
+    <a href="/interesting">Interesting</a>
   </nav>
 
   <!-- Click preview sheet -->
@@ -857,29 +857,40 @@
     ════════════════════════════════════════════ */
     let resolvingHash = false;
 
+    // One address per section: /stories, /games, /tools, /apps ...
+    const SECTION_PATHS = { fun: 'games', coolstuff: 'apps' };
+    const PATH_SECTIONS = { games: 'fun', apps: 'coolstuff' };
+    const SECTION_RE = /^\/(stories|games|tools|apps|updates|conflict|ai|interesting|political)(\/.*)?$/;
+    function cleanPath() { return location.pathname.replace(/\.html$/, '').replace(/\/+$/, ''); }
     // Current route from the path, in '#/...' form so the matchers below stay unchanged.
     function currentRoute() {
-      const p = location.pathname.replace(/\/+$/, '');
-      return /^\/(article|section|game|about|saved)(\/|$)/.test(p) ? '#' + p : '';
+      const p = cleanPath(), m = p.match(SECTION_RE);
+      if (m) return '#/section/' + (PATH_SECTIONS[m[1]] || m[1]) + (m[2] || '');
+      return /^\/(article|game|about|saved)(\/|$)/.test(p) ? '#' + p : '';
+    }
+    // '/section/fun/x' (earlier address) -> '/games/x'
+    function shortPath(p) {
+      return p.replace(/^\/section\/([^/]+)/, (_, id) => '/' + (SECTION_PATHS[id] || id));
     }
     function homeUrl() { return '/' + location.search; }
-    // Old '#/...' share links, and deep links bounced through 404.html (?p=), become clean paths.
+    // Older addresses ('#/...', '/section/...', '?p=' from 404.html) become the short ones.
     function normalizeUrl() {
-      const q = new URLSearchParams(location.search), p = q.get('p');
-      if (p && /^\/(article|section|game|about|saved)(\/|$)/.test(p)) {
-        q.delete('p');
-        const rest = q.toString();
-        history.replaceState(history.state, '', p + (rest ? '?' + rest : ''));
-      } else if (location.hash.startsWith('#/')) {
-        history.replaceState(history.state, '', location.hash.slice(1) + location.search);
-      }
+      const q = new URLSearchParams(location.search);
+      let p = q.get('p');
+      if (p && p.startsWith('/') && !p.startsWith('//')) q.delete('p');
+      else if (location.hash.startsWith('#/')) p = location.hash.slice(1);
+      else p = location.pathname;
+      p = shortPath(p);
+      if (p === location.pathname && !location.hash.startsWith('#/')) return;
+      const rest = q.toString();
+      history.replaceState(history.state, '', p + (rest ? '?' + rest : ''));
     }
     normalizeUrl();
     // Set while a deep link is still loading, so the default tab can't overwrite its URL.
     let bootingDeepLink = currentRoute() !== '';
 
     function sectionHash(sectionId, sub, subsub) {
-      let h = '/section/' + encodeURIComponent(sectionId);
+      let h = '/' + encodeURIComponent(SECTION_PATHS[sectionId] || sectionId);
       if (sub) {
         h += '/' + encodeURIComponent(sub);
         if (subsub) h += '/' + encodeURIComponent(subsub);
@@ -910,7 +921,8 @@
       if (document.querySelector('#articlePage.show, #gameModal.show')) return; // keep the open item's URL
       const { sub, subsub } = currentRouteInfo(sectionId);
       const hash = sectionHash(sectionId, sub, subsub);
-      if (location.pathname === hash) return;
+      if (cleanPath() === hash) return;
+      if (!sub && location.pathname === '/' && (!push || sectionId === Object.keys(FEEDS)[0])) return; // the home page stays '/'
       const state = { kritzaarSection: true, sectionId, sub, subsub };
       if (push) history.pushState(state, '', hash);
       else history.replaceState(state, '', hash);
@@ -3088,7 +3100,7 @@
           nav.innerHTML = '';
           var add = function (href, label) { var a = document.createElement('a'); a.href = href; a.textContent = label; nav.appendChild(a); };
           add('/' + (j.about || 'about.html'), 'About');
-          Object.keys(j.pages).forEach(function (id) { add('/' + j.pages[id].file, j.pages[id].label); });
+          Object.keys(j.pages).forEach(function (id) { add('/' + (SECTION_PATHS[id] || id), j.pages[id].label); });
         }
         if (window.kzRefreshInfo) window.kzRefreshInfo();
       }).catch(function () {});
@@ -3171,7 +3183,7 @@
       if (id) d = kzInfo(id).desc;
       else if (txt === 'Saved') d = 'Articles and games you saved with the Save button. They are kept only in this browser on this device.';
       pi.textContent = d;
-      if (id && d && KZ_PAGES[id]) { var ml = document.createElement("a"); ml.href = '/' + KZ_PAGES[id]; ml.textContent = "Learn more"; pi.appendChild(document.createTextNode(" ")); pi.appendChild(ml); }
+      if (id && d && KZ_PAGES[id]) { var ml = document.createElement("a"); ml.href = '/' + (SECTION_PATHS[id] || id); ml.textContent = "Learn more"; pi.appendChild(document.createTextNode(" ")); pi.appendChild(ml); }
       pi.classList.toggle('gold', !!(id && FEEDS[id] && FEEDS[id].isGold));
     }
     new MutationObserver(update).observe(pn, { childList: true, characterData: true, subtree: true });

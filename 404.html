@@ -8,7 +8,7 @@
 <script>
   // Deep links (/article/..., /game/..., /section/...) have no file on disk: hand them to the app.
   var p = location.pathname, q = location.search.slice(1);
-  if (/^\/(article|section|game|about|saved)(\/|$)/.test(p))
+  if (/^\/(article|section|game|about|saved|stories|games|tools|apps|updates|conflict|ai|interesting|political)(\/|$)/.test(p))
     location.replace('/?p=' + encodeURIComponent(p) + (q ? '&' + q : ''));
 </script>
 </head>
