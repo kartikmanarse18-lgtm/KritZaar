@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Give every address a real file, so opening or reloading it works on any static host.
+"""Build the section pages (/games, /apps ...) from index.html and refresh the sitemap.
 Run after every publish (after build_pages.py):  python3 make_routes.py"""
 import json, os, re, html, datetime
 
@@ -54,25 +54,16 @@ for sid, info in meta['pages'].items():
         write(old, f'<!DOCTYPE html><meta charset="UTF-8"><title>{html.escape(title)}</title>'
                    f'<link rel="canonical" href="{SITE}/{name}"><meta http-equiv="refresh" content="0; url=/{name}">'
                    f'<noscript data-route>{text}</noscript><a href="/{name}">{info["label"]}</a>\n')
-    # earlier address /section/<id> -> short address
-    write(f'section/{sid}.html', f'<!DOCTYPE html><meta charset="UTF-8"><meta name="robots" content="noindex">'
-          f'<meta http-equiv="refresh" content="0; url=/{name}"><a href="/{name}">{info["label"]}</a>\n')
     data_file = sid + '.json'
     if not os.path.exists(data_file):
         continue
     for parts, node in cards(json.loads(read(data_file))):
-        if parts:
-            page('/' + '/'.join((name,) + parts), f'{node.get("label", parts[-1])} – {info["label"]} | KRITZAAR', desc, index=False)
         for i, c in enumerate(node.get('cards') or []):
             slug = slugify(c.get('slug') or c.get('title')) or f'article-{i}'
-            label = (c.get('title') or slug).strip()
-            soon = label.lower().replace('_', ' ') in ('coming soon', 'will be soon')
-            for kind in ('article', 'game'):
-                if kind == 'game' and not c.get('url'):
-                    continue
-                main = 'game' if c.get('url') else 'article'
-                page(f'/{kind}/{sid}/{slug}', f'{label} | KRITZAAR', f'{label} – {info["label"]} on KRITZAAR.',
-                     index=(kind == main and not soon))
+            label = (c.get('title') or slug).strip().lower().replace('_', ' ')
+            if label not in ('coming soon', 'will be soon'):
+                # no file needed: Cloudflare Pages serves index.html for this address
+                urls.append(f"{SITE}/{'game' if c.get('url') else 'article'}/{sid}/{slug}")
 
 page('/saved', 'Saved | KRITZAAR', 'Your saved items on KRITZAAR.', index=False)
 

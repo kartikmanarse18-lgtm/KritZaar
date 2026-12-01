@@ -3252,6 +3252,46 @@
     if (e.key === 'Escape' && document.getElementById('aboutPage').classList.contains('show')) closeAbout();
   });
   </script>
+<script data-kz-seo>
+/* Title, description and canonical follow the address, so each game/article is its own page. */
+(function () {
+  var SITE = 'https://kritzaar.online';
+  var TITLES = {"/": ["KRITZAAR – Stories, Free Games, AI & Cool Stuff", "KRITZAAR is a free content hub: stories, free HTML games you can play in your browser, AI, conflict explainers, cool stuff and more. No sign-up needed."], "/about": ["About KRITZAAR: a free content hub | KRITZAAR", "KRITZAAR is a free, dark-mode content hub with stories, free HTML games, AI articles and more. Learn what it is, how to use it, and how it handles privacy and ads."], "/stories": ["Mystery Stories and Real-Life Cases | KRITZAAR", "Read mystery stories and real-life cases on KritZaar, from unsolved disappearances to ghost tales. Every story opens right on the site."], "/games": ["Free HTML Games to Play in Your Browser | KRITZAAR", "Play free HTML games on KritZaar. They run in your browser on phone or computer, with no download or sign-up."], "/tools": ["Tools | KRITZAAR", "Browse Tools on KritZaar."], "/apps": ["Free Browser Tools and Mini Projects | KRITZAAR", "Try free tools and mini projects on KritZaar, such as an image compressor, plus small games and experiments."], "/ai": ["AI Articles and News | KRITZAAR", "Read articles about artificial intelligence on KritZaar: new developments, how things work and how people use them."], "/updates": ["Site Updates | KRITZAAR", "What is new on KritZaar: new sections, features and changes to the site."], "/conflict": ["Conflict Explainers | KRITZAAR", "Articles about conflicts and global tensions, with background so you can follow what is happening."], "/interesting": ["Interesting Finds and Discoveries | KRITZAAR", "Discoveries and curiosities worth a look, collected on KritZaar."], "/political": ["Political News and Analysis | KRITZAAR", "Political news and analysis on KritZaar, shown for information only. KritZaar does not endorse any party, candidate or ideology."]};
+  function set(sel, attr, val) { var e = document.querySelector(sel); if (e) e.setAttribute(attr, val); }
+  var timer;
+  function apply(tries) {
+    var path = location.pathname.replace(/\.html$/, '').replace(/\/+$/, '') || '/';
+    var m = path.match(/^\/(article|game)\/([^/]+)\/([^/]+)$/), info = TITLES[path];
+    if (m) {
+      var hit = null;
+      try { hit = findCardBySlug(decodeURIComponent(m[2]), decodeURIComponent(m[3])); } catch (_) {}
+      if (!hit) { // content still loading
+        if (tries < 40) timer = setTimeout(function () { apply(tries + 1); }, 250);
+      } else {
+        var c = resolveCardsArray(decodeURIComponent(m[2]), hit.sub, hit.subsub)[hit.idx];
+        var name = String(c.title || '').trim();
+        info = [name + ({ fun: ' – Play Online', tools: ' – Use Online', coolstuff: ' – Use Online' }[m[2]] || '') + ' | KRITZAAR',
+                String(c.summary || c.description || (name + ' on KRITZAAR.')).slice(0, 160)];
+      }
+    }
+    var url = SITE + (path === '/' ? '/' : path);
+    set('link[rel="canonical"]', 'href', url);
+    set('meta[property="og:url"]', 'content', url);
+    info = info || (m ? null : TITLES['/']);
+    if (!info) return;
+    document.title = info[0];
+    ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]'].forEach(function (s) { set(s, 'content', info[1]); });
+    ['meta[property="og:title"]', 'meta[name="twitter:title"]'].forEach(function (s) { set(s, 'content', info[0]); });
+  }
+  function changed() { clearTimeout(timer); setTimeout(function () { apply(0); }, 0); }
+  ['pushState', 'replaceState'].forEach(function (k) {
+    var orig = history[k];
+    history[k] = function () { var r = orig.apply(this, arguments); changed(); return r; };
+  });
+  window.addEventListener('popstate', changed);
+  changed();
+})();
+</script>
 <noscript data-route>
 <p class="crumbs"><a href="/">Home</a> / Stories</p>
 <h1>Stories</h1>
