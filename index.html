@@ -720,26 +720,6 @@
     </div>
   </div>
 
-  <!-- Game iframe modal -->
-  <div id="gameModal">
-    <div class="game-modal-bar">
-      <span class="game-modal-title" id="gameModalTitle">Game</span>
-      <button class="game-modal-fullscreen" onclick="document.getElementById('gameFrame').requestFullscreen()">⛶ Fullscreen</button>
-      <button class="game-modal-close" onclick="closeGame()">✕ Close</button>
-    </div>
-    <div class="game-modal-body">
-      <div id="gameLoadStatus" class="game-load-status">
-        <div class="s-dot"></div><span>Loading game…</span>
-      </div>
-      <div id="gameLoadIssue" class="game-load-issue">
-        <p>Still not showing up? Some games block embedding.</p>
-        <button class="btn-slate-sm" id="gameRetryBtn">↻ Retry</button>
-        <button class="btn-slate-sm" id="gameOpenTabBtn">↗ Open in new tab</button>
-      </div>
-      <iframe id="gameFrame" src="" allowfullscreen allow="fullscreen"></iframe>
-    </div>
-  </div>
-
   <!-- Article reader page -->
   <div id="articlePage" class="article-page">
     <div class="article-topbar">
@@ -917,7 +897,7 @@
     // change); push=false just corrects the URL in place (sub-tab refinement).
     function syncSectionRoute(sectionId, push) {
       if (resolvingHash || bootingDeepLink || !sectionId) return;
-      if (document.querySelector('#articlePage.show, #gameModal.show')) return; // keep the open item's URL
+      if (document.querySelector('#articlePage.show')) return; // keep the open item's URL
       const { sub, subsub } = currentRouteInfo(sectionId);
       const hash = sectionHash(sectionId, sub, subsub);
       if (cleanPath() === hash) return;
@@ -1431,7 +1411,6 @@
     function switchToSaved(opts) {
       opts = opts || {};
       hideArticleUI();
-      closeGameUIOnly();
       currentTab = '__saved__';
       renderSavedPanel();
       if (!resolvingHash && opts.push !== false) {
@@ -1661,6 +1640,8 @@
         return;
       }
       if (tabId === currentTab) return;
+      // Games live on their own site. Old single-game links still open here.
+      if (tabId === 'fun' && !/^#\/(game|article)\//.test(currentRoute())) { location.href = '/games'; return; }
 
       const panel = document.getElementById('panel-'+tabId);
       const isGold = FEEDS[tabId]?.isGold;
@@ -1782,73 +1763,14 @@
     });
     // Load More button hidden — auto-load via IntersectionObserver sentinel
 
-    /* GAME MODAL — url/title always required; route is {sectionId, slug} and is
-       only present when this open should be reflected in the URL (i.e. a real
-       user click), letting share links and Back/Forward resolve back to it. */
-    let currentGameUrl = null;
-    let gameLoadTimer = null;
-    let gameIssueTimer = null;
-
-    function resetGameStatusUI() {
-      clearTimeout(gameLoadTimer);
-      clearTimeout(gameIssueTimer);
-      document.getElementById('gameLoadStatus').classList.remove('hidden');
-      document.getElementById('gameLoadIssue').classList.remove('show');
+    // Games, tools and apps open at their own address in a new tab: no frame, no second URL.
+    function openExternal(url) {
+      if (url) window.open(url, '_blank', 'noopener');
     }
-
-    function openGame(url, title, route) {
-      if (!url) return;
-      currentGameUrl = url;
-      resetGameStatusUI();
-      const frame = document.getElementById('gameFrame');
-      // Force a fresh navigation even if retrying the same URL
-      frame.src = 'about:blank';
-      requestAnimationFrame(() => { frame.src = url; });
-      document.getElementById('gameModalTitle').textContent = title || 'Game';
-      document.getElementById('gameModal').classList.add('show');
-      document.body.style.overflow = 'hidden';
-
-      // Best-effort load feedback: cross-origin frames blocked by X-Frame-Options/CSP
-      // don't reliably fire a distinguishable error event, so we combine the load
-      // event (hides the spinner) with a timeout fallback (offers Retry / Open in
-      // new tab) rather than claiming to definitively detect the failure.
-      frame.onload = () => document.getElementById('gameLoadStatus').classList.add('hidden');
-      gameLoadTimer = setTimeout(() => document.getElementById('gameLoadStatus').classList.add('hidden'), 9000);
-      gameIssueTimer = setTimeout(() => document.getElementById('gameLoadIssue').classList.add('show'), 9000);
-
-      if (route && !resolvingHash) {
-        history.pushState({ kritzaarGame: true, sectionId: route.sectionId, slug: route.slug }, '', gameHash(route.sectionId, route.slug));
-      }
-    }
-
-    function closeGameUIOnly() {
-      document.getElementById('gameModal').classList.remove('show');
-      document.getElementById('gameFrame').src = 'about:blank';
-      document.body.style.overflow = '';
-      resetGameStatusUI();
-      currentGameUrl = null;
-    }
-
-    function closeGame() {
-      closeGameUIOnly();
-      if (history.state && history.state.kritzaarGame) {
-        history.back();
-      } else {
-        clearStaleHash();
-      }
-    }
-
-    document.getElementById('gameRetryBtn')?.addEventListener('click', () => {
-      if (currentGameUrl) openGame(currentGameUrl, document.getElementById('gameModalTitle').textContent, null);
-    });
-    document.getElementById('gameOpenTabBtn')?.addEventListener('click', () => {
-      if (currentGameUrl) window.open(currentGameUrl, '_blank', 'noopener');
-    });
 
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape') return;
       if (kzClosePreview()) return;
-      closeGame();
       if (document.getElementById('articlePage')?.classList.contains('show')) closeArticle();
     });
 
@@ -1942,7 +1864,7 @@
       const c = arr[idx];
       if (kind === 'game') {
         hideArticleUI();
-        openGame(c.url, c.title, { sectionId, slug: articleSlug(c, idx) });
+        openExternal(c.url.trim());
       } else {
         openArticle(sectionId, sub, subsub, idx);
       }
@@ -2359,6 +2281,11 @@
       const arr = resolveCardsArray(sectionId, sub, subsub);
       if (!arr || !arr[idx]) return;
       const c = arr[idx];
+      // Anything with its own address opens there directly (old links here are forwarded).
+      if (String(c.url || '').trim()) {
+        if (resolvingHash) location.replace(c.url.trim()); else openExternal(c.url.trim());
+        return;
+      }
       const f = FEEDS[sectionId];
       const isGold = !!f?.isGold;
       const slug = articleSlug(c, idx);
@@ -2471,7 +2398,6 @@
     /* ── 404 / not-found page ── */
     function showNotFound(message) {
       hideArticleUI();
-      closeGameUIOnly();
       document.getElementById('notFoundMsg').textContent = message || "We couldn't find that page.";
       document.getElementById('notFoundPage').classList.add('show');
       document.body.style.overflow = 'hidden';
@@ -2500,7 +2426,6 @@
       if (h.startsWith('#/article/')) { await resolveArticleFromHash(); return; }
       hideArticleUI();
       if (h.startsWith('#/game/')) { await resolveGameFromHash(); return; }
-      closeGameUIOnly();
       if (h.startsWith('#/section/')) { await resolveSectionFromHash(); return; }
       if (h === '#/saved') { await resolveSavedFromHash(); return; }
       // No recognized route (e.g. Back all the way to the start, or hash
@@ -2704,22 +2629,13 @@
     async function resolveGameFromHash() {
       const m = currentRoute().match(/^#\/game\/([^/]+)\/([^/]+)$/);
       if (!m) return;
-      resolvingHash = true;
-      try {
-        const sectionId = decodeURIComponent(m[1]);
-        const slug = decodeURIComponent(m[2]);
-        if (!FEEDS[sectionId]) { showNotFound('This section no longer exists.'); return; }
-        await fetchSection(sectionId);
-        const hit = findCardBySlug(sectionId, slug);
-        if (!hit) { showNotFound('This game may have been moved or removed.'); return; }
-        const arr = resolveCardsArray(sectionId, hit.sub, hit.subsub);
-        const c = arr[hit.idx];
-        if (currentTab !== sectionId) { try { switchTab(sectionId); } catch (_) {} }
-        history.replaceState({ kritzaarGame: true, sectionId, slug }, '', location.pathname);
-        openGame(c.url, c.title, null);
-      } finally {
-        resolvingHash = false;
-      }
+      const sectionId = decodeURIComponent(m[1]);
+      if (!FEEDS[sectionId]) { showNotFound('This section no longer exists.'); return; }
+      await fetchSection(sectionId);
+      const hit = findCardBySlug(sectionId, decodeURIComponent(m[2]));
+      const c = hit && resolveCardsArray(sectionId, hit.sub, hit.subsub)[hit.idx];
+      if (!c || !c.url) { showNotFound('This game may have been moved or removed.'); return; }
+      location.replace(c.url.trim());
     }
 
     /* ══ SCROLL VELOCITY SYSTEM

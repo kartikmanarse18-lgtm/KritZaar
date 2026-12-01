@@ -63,7 +63,8 @@ for sid, info in meta['pages'].items():
             label = (c.get('title') or slug).strip().lower().replace('_', ' ')
             if label not in ('coming soon', 'will be soon'):
                 # no file needed: Cloudflare Pages serves index.html for this address
-                urls.append(f"{SITE}/{'game' if c.get('url') else 'article'}/{sid}/{slug}")
+                if not c.get('url'):   # items with their own address are listed by that site
+                    urls.append(f"{SITE}/article/{sid}/{slug}")
 
 page('/saved', 'Saved | KRITZAAR', 'Your saved items on KRITZAAR.', index=False)
 
