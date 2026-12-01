@@ -6,7 +6,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>KRITZAAR – Stories, Free Games, AI &amp; Cool Stuff</title>
-  <link rel="canonical" href="https://kritzaar.online/">
   <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" type="image/png" sizes="192x192" href="/brand/icon-192.png">
@@ -3275,6 +3274,10 @@
       }
     }
     var url = SITE + (path === '/' ? '/' : path);
+    // index.html ships without a canonical (it also serves item addresses), so add it here.
+    if (!document.querySelector('link[rel="canonical"]')) {
+      var link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link);
+    }
     set('link[rel="canonical"]', 'href', url);
     set('meta[property="og:url"]', 'content', url);
     info = info || (m ? null : TITLES['/']);

@@ -20,7 +20,7 @@ def page(path, title, desc, extra='', index=True):
     t, d = html.escape(title), html.escape(desc)
     s = app
     s = re.sub(r'<title>.*?</title>', lambda m: f'<title>{t}</title>', s, count=1, flags=re.S)
-    s = re.sub(r'(<link rel="canonical" href=")[^"]*', lambda m: m[1] + url, s, count=1)
+    s = s.replace('</title>', f'</title>\n  <link rel="canonical" href="{url}">', 1)
     for key, val in (('description', d), ('twitter:title', t), ('twitter:description', d),
                      ('og:title', t), ('og:description', d), ('og:url', url)):
         s = re.sub(rf'(<meta (?:name|property)="{key}" content=")[^"]*', lambda m: m[1] + val, s, count=1)
